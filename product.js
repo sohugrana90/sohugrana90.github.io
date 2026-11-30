@@ -31,7 +31,7 @@ function render(p){
   const waWindow=window.open("about:blank","_blank");
   try{
    const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-   const {data,error}=await client.rpc("create_store_order",{p_customer_name:name,p_phone:phone,p_address:address,p_items:[{id:p.id,size:size,qty:1}]});
+   const {data,error}=await client.functions.invoke("create-store-order",{body:{customer_name:name,phone:phone,address:address,items:[{id:p.id,size:size,qty:1}]}});
    if(error)throw error;
    const order=data;
    const message="Hello Nur Fashion House! I'd like to confirm my order.\n\nOrder ID: "+order.id+"\nName: "+name+"\nPhone: "+phone+"\nAddress: "+address+"\nProduct: "+order.items[0].name+" | Size: "+size+" | Qty: 1\nTotal: "+money(order.total)+"\nPlease confirm delivery charge.";
