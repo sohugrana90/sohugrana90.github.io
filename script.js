@@ -44,7 +44,7 @@ $("orderForm").addEventListener("submit",async e=>{
  const waWindow=window.open("about:blank","_blank");
  try{
   const payload=cart.map(x=>({id:x.id,size:x.size,qty:x.qty}));
-  const {data,error}=await sb.rpc("create_store_order",{p_customer_name:name,p_phone:phone,p_address:address,p_items:payload});
+  const {data,error}=await sb.functions.invoke("create-store-order",{body:{customer_name:name,phone:phone,address:address,items:payload}});
   if(error)throw error;
   const order=data;
   const lines=order.items.map((x,i)=>(i+1)+". "+x.name+" | Size: "+x.size+" | Qty: "+x.qty+" | "+money(x.price*x.qty));
