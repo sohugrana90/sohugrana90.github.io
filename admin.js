@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let sb=null,productsCache=[],ordersCache=[],bannersCache=[];
+let sb=null,productsCache=[],ordersCache=[],bannersCache=[],homeBannersCache=[];
 const money=v=>"৳"+Number(v||0).toLocaleString("en-BD");
 const config=()=>({url:localStorage.getItem("nfh_supabase_url"),key:localStorage.getItem("nfh_supabase_key")});
 function connect(){
@@ -18,11 +18,11 @@ function showDashboard(){
  $("todayLabel").textContent=new Date().toLocaleDateString("en-BD",{day:"numeric",month:"short",year:"numeric"});
  loadDashboardData();
 }
-async function loadDashboardData(){await Promise.all([loadProducts(),loadOrders(),loadBanners()]);renderMetrics()}
+async function loadDashboardData(){await Promise.all([loadProducts(),loadOrders(),loadBanners(),loadHomeBanners()]);renderMetrics()}
 function showSection(name){
- ["overview","products","orders","banners"].forEach(key=>$(key+"Section").classList.toggle("hidden",key!==name));
+ ["overview","products","orders","collections","homepageBanners"].forEach(key=>$(key+"Section").classList.toggle("hidden",key!==name));
  document.querySelectorAll("[data-section]").forEach(b=>b.classList.toggle("active",b.dataset.section===name));
- $("pageTitle").textContent=name.charAt(0).toUpperCase()+name.slice(1);
+ $("pageTitle").textContent=({collections:"Shop by Collection",homepageBanners:"Homepage Slider Banner"}[name]||name.charAt(0).toUpperCase()+name.slice(1));
 }
 document.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>showSection(b.dataset.section));
 document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>showSection(b.dataset.goto));
@@ -126,22 +126,22 @@ async function deleteProduct(id){
 
 async function loadBanners(){
  const {data,error}=await sb.from("catalog_banners").select("*").order("sort_order",{ascending:true});
- if(error){$("bannerTable").innerHTML='<div class="empty-state">Banner table is not ready. Run the SQL setup shown in the website setup instructions. '+esc(error.message)+'</div>';return}
+ if(error){$("bannerTable").innerHTML='<div class="empty-state">Collection table could not be loaded. '+esc(error.message)+'</div>';return}
  bannersCache=data||[];renderBannerTable();
 }
 function renderBannerTable(){
- $("bannerTable").innerHTML=bannersCache.length?'<table class="admin-table"><thead><tr><th>BANNER</th><th>COLLECTION TAG</th><th>STATUS</th><th>ORDER</th><th>ACTIONS</th></tr></thead><tbody>'+bannersCache.map(b=>'<tr><td><div class="product-cell">'+(b.image_url?'<img src="'+esc(b.image_url)+'" alt="">':'')+'<span><b>'+esc(b.title)+'</b><small>'+esc(b.subtitle||"")+'</small></span></div></td><td>'+esc(b.tag||b.category||'—')+'</td><td><span class="status-pill '+(b.active?'active':'hidden-status')+'">'+(b.active?'Active':'Hidden')+'</span></td><td>'+Number(b.sort_order||0)+'</td><td><div class="row-actions"><button class="outline-btn" data-banner-edit="'+esc(b.id)+'">Edit</button><button class="danger-btn" data-banner-delete="'+esc(b.id)+'">Delete</button></div></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No catalog banners yet. Add your first banner.</div>';
+ $("bannerTable").innerHTML=bannersCache.length?'<table class="admin-table"><thead><tr><th>BANNER</th><th>COLLECTION TAG</th><th>STATUS</th><th>ORDER</th><th>ACTIONS</th></tr></thead><tbody>'+bannersCache.map(b=>'<tr><td><div class="product-cell">'+(b.image_url?'<img src="'+esc(b.image_url)+'" alt="">':'')+'<span><b>'+esc(b.title)+'</b><small>'+esc(b.subtitle||"")+'</small></span></div></td><td>'+esc(b.tag||b.category||'—')+'</td><td><span class="status-pill '+(b.active?'active':'hidden-status')+'">'+(b.active?'Active':'Hidden')+'</span></td><td>'+Number(b.sort_order||0)+'</td><td><div class="row-actions"><button class="outline-btn" data-banner-edit="'+esc(b.id)+'">Edit</button><button class="danger-btn" data-banner-delete="'+esc(b.id)+'">Delete</button></div></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No collections yet. Add your first collection.</div>';
 }
 function openBannerEditor(b){
  $("bannerForm").reset();$("bannerId").value=b?.id||"";$("bannerTitle").value=b?.title||"";$("bannerSubtitle").value=b?.subtitle||"";$("bannerTag").value=b?.tag||b?.category||"";$("bannerOrder").value=b?.sort_order??bannersCache.length;$("bannerActive").checked=b?!!b.active:true;$("bannerImageNote").textContent=b?.image_url?"Current image will be kept if no new image is selected.":"Choose a banner image to upload.";
- $("bannerEditorTitle").textContent=b?"Edit banner":"Add banner";$("bannerMsg").textContent="";$("bannerEditor").classList.remove("hidden");$("bannerEditor").scrollIntoView({behavior:"smooth",block:"center"});
+ $("bannerEditorTitle").textContent=b?"Edit collection":"Add collection";$("bannerMsg").textContent="";$("bannerEditor").classList.remove("hidden");$("bannerEditor").scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("addBannerBtn").onclick=()=>openBannerEditor(null);
 $("cancelBannerBtn").onclick=()=>$("bannerEditor").classList.add("hidden");
 $("bannerTable").addEventListener("click",async e=>{
  const edit=e.target.closest("[data-banner-edit]"),del=e.target.closest("[data-banner-delete]");
  if(edit){const b=bannersCache.find(x=>String(x.id)===edit.dataset.bannerEdit);if(b)openBannerEditor(b)}
- if(del){const b=bannersCache.find(x=>String(x.id)===del.dataset.bannerDelete);if(!b||!confirm('Delete banner "'+b.title+'"?'))return;const {error}=await sb.from("catalog_banners").delete().eq("id",b.id);if(error)alert(error.message);else await loadBanners()}
+ if(del){const b=bannersCache.find(x=>String(x.id)===del.dataset.bannerDelete);if(!b||!confirm('Delete collection "'+b.title+'"?'))return;const {error}=await sb.from("catalog_banners").delete().eq("id",b.id);if(error)alert(error.message);else await loadBanners()}
 });
 $("bannerForm").onsubmit=async e=>{
  e.preventDefault();const save=$("saveBannerBtn"),id=$("bannerId").value,old=bannersCache.find(b=>String(b.id)===id);save.disabled=true;save.textContent="Saving…";$("bannerMsg").textContent="Uploading and saving banner…";
@@ -151,9 +151,40 @@ $("bannerForm").onsubmit=async e=>{
   if(!image_url)throw new Error("Please choose a banner image.");
   const payload={title:$("bannerTitle").value.trim(),subtitle:$("bannerSubtitle").value.trim(),tag:$("bannerTag").value.trim(),category:$("bannerTag").value.trim(),image_url,sort_order:Number($("bannerOrder").value||0),active:$("bannerActive").checked};
   const res=id?await sb.from("catalog_banners").update(payload).eq("id",id):await sb.from("catalog_banners").insert(payload);if(res.error)throw res.error;
-  $("bannerMsg").textContent="Banner saved successfully.";$("bannerEditor").classList.add("hidden");await loadBanners();
+  $("bannerMsg").textContent="Collection saved successfully.";$("bannerEditor").classList.add("hidden");await loadBanners();
  }catch(err){$("bannerMsg").textContent=err.message||"Could not save banner."}
- finally{save.disabled=false;save.textContent="Save banner"}
+ finally{save.disabled=false;save.textContent="Save collection"}
+};
+async function loadHomeBanners(){
+ const {data,error}=await sb.from("homepage_slider_banners").select("*").order("sort_order",{ascending:true});
+ if(error){$("homeBannerTable").innerHTML='<div class="empty-state">Homepage slider table could not be loaded: '+esc(error.message)+'</div>';return}
+ homeBannersCache=data||[];renderHomeBannerTable();
+}
+function renderHomeBannerTable(){
+ $("homeBannerTable").innerHTML=homeBannersCache.length?'<table class="admin-table"><thead><tr><th>SLIDER BANNER</th><th>LINK</th><th>STATUS</th><th>ORDER</th><th>ACTIONS</th></tr></thead><tbody>'+homeBannersCache.map(b=>'<tr><td><div class="product-cell">'+(b.image_url?'<img src="'+esc(b.image_url)+'" alt="">':'')+'<span><b>'+esc(b.title)+'</b><small>'+esc(b.subtitle||"")+'</small></span></div></td><td>'+esc(b.link_url||'—')+'</td><td><span class="status-pill '+(b.active?'active':'hidden-status')+'">'+(b.active?'Active':'Hidden')+'</span></td><td>'+Number(b.sort_order||0)+'</td><td><div class="row-actions"><button class="outline-btn" data-home-edit="'+esc(b.id)+'">Edit</button><button class="danger-btn" data-home-delete="'+esc(b.id)+'">Delete</button></div></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No homepage slider banners yet. Add your first banner.</div>';
+}
+function openHomeBannerEditor(b){
+ $("homeBannerForm").reset();$("homeBannerId").value=b?.id||"";$("homeBannerTitle").value=b?.title||"";$("homeBannerSubtitle").value=b?.subtitle||"";$("homeBannerLink").value=b?.link_url||"";$("homeBannerOrder").value=b?.sort_order??homeBannersCache.length;$("homeBannerActive").checked=b?!!b.active:true;$("homeBannerImageNote").textContent=b?.image_url?"Current image will be kept if no new image is selected.":"Choose a wide banner image to upload.";
+ $("homeBannerEditorTitle").textContent=b?"Edit slider banner":"Add slider banner";$("homeBannerMsg").textContent="";$("homeBannerEditor").classList.remove("hidden");$("homeBannerEditor").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("addHomeBannerBtn").onclick=()=>openHomeBannerEditor(null);
+$("cancelHomeBannerBtn").onclick=()=>$("homeBannerEditor").classList.add("hidden");
+$("homeBannerTable").addEventListener("click",async e=>{
+ const edit=e.target.closest("[data-home-edit]"),del=e.target.closest("[data-home-delete]");
+ if(edit){const b=homeBannersCache.find(x=>String(x.id)===edit.dataset.homeEdit);if(b)openHomeBannerEditor(b)}
+ if(del){const b=homeBannersCache.find(x=>String(x.id)===del.dataset.homeDelete);if(!b||!confirm('Delete slider banner "'+b.title+'"?'))return;const {error}=await sb.from("homepage_slider_banners").delete().eq("id",b.id);if(error)alert(error.message);else await loadHomeBanners()}
+});
+$("homeBannerForm").onsubmit=async e=>{
+ e.preventDefault();const save=$("saveHomeBannerBtn"),id=$("homeBannerId").value,old=homeBannersCache.find(b=>String(b.id)===id);save.disabled=true;save.textContent="Saving…";$("homeBannerMsg").textContent="Uploading and saving slider banner…";
+ try{
+  let image_url=old?.image_url||"",file=$("homeBannerImage").files[0];
+  if(file){const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg",path="homepage-banners/"+crypto.randomUUID()+"."+ext;const up=await sb.storage.from("product-images").upload(path,file,{upsert:true});if(up.error)throw up.error;image_url=sb.storage.from("product-images").getPublicUrl(path).data.publicUrl}
+  if(!image_url)throw new Error("Please choose a slider banner image.");
+  const title=$("homeBannerTitle").value.trim(),payload={title,subtitle:$("homeBannerSubtitle").value.trim(),tag:null,category:title,image_url,link_url:$("homeBannerLink").value.trim()||null,sort_order:Number($("homeBannerOrder").value||0),active:$("homeBannerActive").checked};
+  const res=id?await sb.from("homepage_slider_banners").update(payload).eq("id",id):await sb.from("homepage_slider_banners").insert(payload);if(res.error)throw res.error;
+  $("homeBannerMsg").textContent="Homepage slider banner saved successfully.";$("homeBannerEditor").classList.add("hidden");await loadHomeBanners();
+ }catch(err){$("homeBannerMsg").textContent=err.message||"Could not save slider banner."}
+ finally{save.disabled=false;save.textContent="Save slider banner"}
 };
 async function loadOrders(){
  const {data,error}=await sb.from("orders").select("*").order("created_at",{ascending:false});
