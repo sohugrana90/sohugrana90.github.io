@@ -13,10 +13,14 @@ const saved=config();if(saved.url)$("projectUrl").value=saved.url;if(saved.key)$
 $("saveConfig").onclick=()=>{const url=$("projectUrl").value.trim(),key=$("anonKey").value.trim();if(!url.startsWith("https://")||!key){alert("Enter a valid Supabase URL and anon/public key.");return}localStorage.setItem("nfh_supabase_url",url);localStorage.setItem("nfh_supabase_key",key);connect()};
 $("signIn").onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("loginMsg").textContent=error?error.message:"Signed in.";if(!error)showDashboard()};
 $("signOut").onclick=async()=>{await sb.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden")};
-function showDashboard(){
+async function showDashboard(){
+ const {data:{user},error:userError}=await sb.auth.getUser();
+ if(userError||!user){$("loginMsg").textContent="Please sign in again.";return}
+ const {data:adminRecord,error:adminError}=await sb.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
+ if(adminError||!adminRecord){await sb.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("loginMsg").textContent="Access denied: this account is not an approved store administrator.";return}
  $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");
  $("todayLabel").textContent=new Date().toLocaleDateString("en-BD",{day:"numeric",month:"short",year:"numeric"});
- loadDashboardData();
+ await loadDashboardData();
 }
 async function loadDashboardData(){await Promise.all([loadProducts(),loadOrders(),loadBanners(),loadHomeBanners()]);renderMetrics()}
 function showSection(name){
