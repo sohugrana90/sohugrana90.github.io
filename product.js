@@ -22,7 +22,28 @@ function setProductSEO(p,imgs){
 function render(p){
  const imgs=images(p),sizes=Array.isArray(p.sizes)&&p.sizes.length?p.sizes:["Free"];
  setProductSEO(p,imgs);document.getElementById("crumbName").textContent=p.name||"Product";
- const msg=()=>{const size=document.getElementById("detailSize").value;const text="Hello Nur Fashion House! I want to order: "+p.name+" | Size: "+size+" | Price: "+money(p.price)+". Please confirm availability and delivery charge.";window.open("https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(text),"_blank","noopener,noreferrer")};
+ const msg=async()=>{
+  const size=document.getElementById("detailSize").value;
+  const name=prompt("আপনার নাম লিখুন:");if(!name)return;
+  const phone=prompt("আপনার ফোন নম্বর লিখুন:");if(!phone)return;
+  const address=prompt("ডেলিভারি ঠিকানা লিখুন:");if(!address)return;
+  const button=document.getElementById("detailOrder");button.disabled=true;button.textContent="Saving order…";
+  const waWindow=window.open("about:blank","_blank");
+  try{
+   const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+   const {data,error}=await client.rpc("create_store_order",{p_customer_name:name,p_phone:phone,p_address:address,p_items:[{id:p.id,size:size,qty:1}]});
+   if(error)throw error;
+   const order=data;
+   const message="Hello Nur Fashion House! I'd like to confirm my order.\n\nOrder ID: "+order.id+"\nName: "+name+"\nPhone: "+phone+"\nAddress: "+address+"\nProduct: "+order.items[0].name+" | Size: "+size+" | Qty: 1\nTotal: "+money(order.total)+"\nPlease confirm delivery charge.";
+   const waUrl="https://wa.me/"+STORE_WHATSAPP+"?text="+encodeURIComponent(message);
+   if(waWindow)waWindow.location.href=waUrl;else location.href=waUrl;
+   button.textContent="ORDER SAVED ✓";
+  }catch(err){
+   if(waWindow)waWindow.close();
+   alert("অর্ডার নেওয়া যায়নি: "+(err.message||"Please try again."));
+   button.disabled=false;button.textContent="ORDER VIA WHATSAPP ↗";
+  }
+ };
  root.innerHTML='<div class="detail-layout"><div class="detail-gallery">'+(imgs[0]?'<img class="detail-main-image" id="detailMainImage" src="'+esc(imgs[0])+'" alt="'+esc(p.name)+'" fetchpriority="high">':'<div class="detail-main-image" style="display:grid;place-items:center">NUR</div>')+'<div class="detail-thumbs">'+imgs.map((u,i)=>'<button type="button" data-photo="'+i+'" aria-label="View product photo '+(i+1)+'"><img src="'+esc(u)+'" alt="'+esc(p.name)+' photo '+(i+1)+'" loading="lazy"></button>').join("")+'</div></div><section class="detail-copy"><p class="kicker">'+esc(p.category||"NUR COLLECTION")+'</p><h1>'+esc(p.name)+'</h1><div class="detail-price">'+money(p.price)+'</div><p class="detail-description">'+esc(p.description||"A considered piece from the Nur Fashion House collection.")+'</p><label class="detail-size-label">SELECT SIZE<select id="detailSize">'+sizes.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join("")+'</select></label><button class="dark-button detail-order" id="detailOrder">ORDER VIA WHATSAPP ↗</button><p class="modal-note">We'll confirm product availability and delivery charge with you.</p></section></div>';
  document.getElementById("detailOrder").addEventListener("click",msg);
  root.querySelector(".detail-thumbs").addEventListener("click",e=>{const b=e.target.closest("[data-photo]");if(!b)return;const url=imgs[Number(b.dataset.photo)];const main=document.getElementById("detailMainImage");if(main&&url)main.src=url});
